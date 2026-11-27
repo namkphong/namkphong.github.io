@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DMX — Coupon Giờ vàng giá sốc → bot LINE (/cp)
 // @namespace    namkphong.github.io
-// @version      1.0.0
+// @version      1.1.0
 // @description  Mở portal Mail đã nhận: tự tìm mail "MÃ COUPON … GIỜ VÀNG GIÁ SỐC" của siêu thị mình, đọc mã theo model + ngày, gửi lên bot LINE để nhân viên gõ /cp lấy mã.
 // @match        https://portal.thegioididong.com/*
 // @run-at       document-idle
@@ -16,7 +16,7 @@
 
 (function () {
   'use strict';
-  var VER = '1.0.0';
+  var VER = '1.1.0';
   // Siêu thị lấy coupon (mail có dòng "PMH NÀY DÀNH CHO SIÊU THỊ: 14,285").
   var SIEU_THI = '14285';
   var BOT_URL = 'https://script.google.com/macros/s/AKfycbxyrv1Z5c_eRU-JHIbT4oHfACkSMOlQ1BaVofrdADC3T5ozmPuAZTBoKjYlxg8m66vc/exec';
@@ -109,6 +109,18 @@
     await ngu(3500);
   }
 
+  // Kỳ MỚI NHẤT = ngày BẮT ĐẦU mới nhất. Mỗi ngành có thể hết hạn khác nhau
+  // (27/11: Máy lọc nước tới 30/11, Tivi/Máy giặt tới 29/11) ⇒ không lọc theo ngày kết thúc.
+  function kyMoi(ds) {
+    var tu = '';
+    ds.forEach(function (r) { var k = kyCua(tieuDe(r)); if (k && k.tu > tu) tu = k.tu; });
+    if (!tu) return null;
+    var cung = ds.filter(function (r) { var k = kyCua(tieuDe(r)); return k && k.tu === tu; });
+    var den = '';
+    cung.forEach(function (r) { var k = kyCua(tieuDe(r)); if (k.den > den) den = k.den; });
+    return { tu: tu, den: den, hang: cung };
+  }
+
   async function chay(tuDong) {
     if (dangChay) return;
     dangChay = true;
@@ -116,11 +128,9 @@
       var ds = hang();
       if (!ds.length) { bao('Đang tìm mail "' + TU_KHOA + '"…'); await timKiem(); ds = hang(); }
       if (!ds.length) { bao('❌ Không thấy mail coupon trong danh sách. Gõ tìm "' + TU_KHOA + '" rồi bấm lại.', 'loi'); return; }
-      // Chỉ lấy kỳ MỚI NHẤT (theo ngày kết thúc trong tiêu đề).
-      var moi = null;
-      ds.forEach(function (r) { var k = kyCua(tieuDe(r)); if (k && (!moi || k.den > moi.den)) moi = k; });
+      var moi = kyMoi(ds);
       if (!moi) { bao('❌ Không đọc được ngày trong tiêu đề mail.', 'loi'); return; }
-      ds = ds.filter(function (r) { var k = kyCua(tieuDe(r)); return k && k.den === moi.den; });
+      ds = moi.hang;
       var tatCa = [], nganh = [], maTruoc = '', boQua = 0;
       for (var i = 0; i < ds.length; i++) {
         var td = tieuDe(ds[i]);
@@ -130,13 +140,15 @@
         maTruoc = maDau(t);
         var kq = bocMail(t, nhomCua(td));
         if (kq.st !== SIEU_THI) { boQua++; continue; }
+        var denMail = (kyCua(td) || moi).den;
+        kq.ds.forEach(function (x) { x.den = denMail; });   // hạn riêng của mail này
         if (kq.ds.length) { tatCa = tatCa.concat(kq.ds); nganh.push(nhomCua(td) + ' ' + kq.ds.length); }
       }
       if (!tatCa.length) { bao('❌ Không có mã nào của siêu thị ' + SIEU_THI + ' trong kỳ ' + moi.tu + '–' + moi.den + '.', 'loi'); return; }
       bao('Gửi ' + tatCa.length + ' mã lên bot…');
       var tl = await gui({ lenh: 'coupon', khoa: khoaMay(), st: SIEU_THI, tu: moi.tu, den: moi.den, ds: tatCa, ver: VER });
       if (tl && tl.ok) {
-        GM_setValue('daGui', SIEU_THI + '-' + moi.tu + '-' + tatCa.length);
+        GM_setValue('daGui', SIEU_THI + '-' + moi.tu + '-' + moi.hang.length);
         bao('✅ Bot đã nhận ' + tl.ma + ' mã · ' + tl.model + ' model · kỳ ' + tl.ky + '\n' + nganh.join(' · ') +
           (tl.daGiao ? '\n(đã giao trước đó: ' + tl.daGiao + ' mã — giữ nguyên)' : '') + '\nNhân viên gõ /cp trong nhóm LINE.', 'xong');
       } else bao('❌ Bot từ chối: ' + ((tl && tl.loi) || 'không rõ'), 'loi');
@@ -185,11 +197,11 @@
     if (!/^\/mail/.test(location.pathname)) { if (hop) hop.style.display = 'none'; return; }
     veNut(); hop.style.display = '';
     if (dangChay) return;
-    var ds = hang(), moi = null;
-    ds.forEach(function (r) { var k = kyCua(tieuDe(r)); if (k && (!moi || k.den > moi.den)) moi = k; });
+    var moi = kyMoi(hang());
     if (!moi) return;
-    var khoaKy = SIEU_THI + '-' + moi.tu;
-    if (String(GM_getValue('daGui', '')).indexOf(khoaKy + '-') === 0 || daThuTuDong[khoaKy]) return;
+    // Khoá theo kỳ + SỐ MAIL: mail ngành tới muộn hơn thì tự gửi lại cho đủ.
+    var khoaKy = SIEU_THI + '-' + moi.tu + '-' + moi.hang.length;
+    if (String(GM_getValue('daGui', '')) === khoaKy || daThuTuDong[khoaKy]) return;
     daThuTuDong[khoaKy] = 1;
     bao('Thấy coupon Giờ vàng giá sốc kỳ mới — tự gửi lên bot sau 3 giây…');
     setTimeout(function () { chay(true); }, 3000);

@@ -21,7 +21,7 @@
  */
 
 var NL = String.fromCharCode(10);
-var BOT_VER = '2026-11-19.2-anh-bc';
+var BOT_VER = '2026-11-27.1-cp-han-rieng';
 
 function doGet(e) {
   // API cho trang qlst.html (xem apiQlst). Không có ?api= thì trả chuỗi kiểm bản.
@@ -1896,7 +1896,10 @@ function nhanCoupon(body) {
     var ma = String(x.ma || '').toUpperCase().trim(), ten = String(x.model || '').trim(), ngay = String(x.ngay || '');
     if (!/^[A-Z0-9]{6,30}$/.test(ma) || !ten || !/^\d{8}$/.test(ngay) || daCo[ma]) return;
     daCo[ma] = 1;
-    if (!theoModel[ten]) { theoModel[ten] = { t: ten, n: cpNganhCua(ten, x.nhom), g: +x.gia || 0, y: +x.giaNY || 0, c: [] }; thuTu.push(ten); }
+    if (!theoModel[ten]) { theoModel[ten] = { t: ten, n: cpNganhCua(ten, x.nhom), g: +x.gia || 0, y: +x.giaNY || 0, c: [], d: '' }; thuTu.push(ten); }
+    // Hạn riêng của mail ngành (27/11: MLN tới 30/11, Tivi/Máy giặt tới 29/11). Userscript ≥1.1.0 mới gửi.
+    var denX = String(x.den || '');
+    if (/^\d{8}$/.test(denX) && denX > theoModel[ten].d) theoModel[ten].d = denX;
     theoModel[ten].c.push(ngay + ':' + ma);
     soMa++;
   });
@@ -1910,7 +1913,7 @@ function nhanCoupon(body) {
       var x = theoModel[t];
       if (x.n !== g) return;
       x.c.sort();
-      m.push({ n: i, t: x.t, g: x.g, y: x.y, c: x.c });
+      m.push({ n: i, t: x.t, g: x.g, y: x.y, c: x.c, d: x.d || den });
     });
   });
   var het = Date.parse(den.slice(0, 4) + '-' + den.slice(4, 6) + '-' + den.slice(6, 8) + 'T23:59:59+07:00');
@@ -1939,6 +1942,7 @@ function cpCuaNhom(ev) {
 }
 function cpConLai(model, daGiao, homNay) {
   var hn = 0, truoc = 0, sau = 0;
+  if (model.d && homNay > model.d) return { hn: 0, truoc: 0, sau: 0, dung: 0, het: true };   // ngành này đã hết hạn
   model.c.forEach(function (k) {
     var ma = k.slice(9), ngay = k.slice(0, 8);
     if (daGiao[ma]) return;
@@ -1985,7 +1989,8 @@ function cpTheNganh(cp, daGiao, i) {
   cp.m.forEach(function (x, idx) {
     if (x.n !== i) return;
     var c = cpConLai(x, daGiao, hn);
-    var tinh = c.dung ? 'Còn ' + c.dung + ' mã dùng được' + (c.truoc ? ' (có ' + c.truoc + ' mã ngày trước)' : '')
+    var tinh = c.het ? 'Đã hết hạn (23h ' + cpNgayVN(x.d) + ')'
+             : c.dung ? 'Còn ' + c.dung + ' mã dùng được' + (c.truoc ? ' (có ' + c.truoc + ' mã ngày trước)' : '') + (x.d && x.d !== cp.den ? ' · hạn ' + cpNgayVN(x.d) : '')
              : c.sau ? 'Hết mã hôm nay · ' + c.sau + ' mã của ngày sau' : 'Đã hết mã';
     if (dong.length) dong.push({ type: 'separator', margin: 'md' });
     dong.push({ type: 'box', layout: 'horizontal', margin: 'md', spacing: 'md', contents: [
@@ -2015,7 +2020,7 @@ function cpTheGiao(cp, x, ma, ngay, ten, conLai) {
     { type: 'box', layout: 'vertical', backgroundColor: CP_MAU.nen, cornerRadius: '8px', paddingAll: '12px', margin: 'lg', contents: [
       { type: 'text', text: 'MÃ COUPON', size: 'xxs', color: CP_MAU.xam, weight: 'bold' },
       { type: 'text', text: ma, size: 'xl', weight: 'bold', color: CP_MAU.navy, margin: 'xs', wrap: true } ] },
-    { type: 'text', text: 'Mã của ngày ' + cpNgayVN(ngay) + (ngay < homNay ? ' (mã ngày trước còn dư)' : '') + ' · hạn 23h ' + cpNgayVN(cp.den) + '. Model này còn ' + conLai + ' mã.',
+    { type: 'text', text: 'Mã của ngày ' + cpNgayVN(ngay) + (ngay < homNay ? ' (mã ngày trước còn dư)' : '') + ' · hạn 23h ' + cpNgayVN(x.d || cp.den) + '. Model này còn ' + conLai + ' mã.',
       size: 'xxs', color: CP_MAU.xam, wrap: true, margin: 'md' },
     { type: 'text', text: 'Chỉ dùng cho khách mua đúng model trên. Không add được thì gõ /cp lấy mã khác.', size: 'xxs', color: CP_MAU.xam, wrap: true, margin: 'xs' });
   return { type: 'flex', altText: '🎟 ' + ten + ' — mã cho ' + x.t + ': ' + ma, contents: { type: 'bubble', size: 'mega',
@@ -2061,7 +2066,8 @@ function bamCoupon(ev) {
   if (q.cp !== 'l') return;
   var x = cp.m[+q.m];
   if (!x) { replyText(ev.replyToken, 'Không tìm thấy model. Gõ /cp để xem lại.'); return; }
-  if (Date.now() > cp.het) { replyText(ev.replyToken, '⏰ Coupon kỳ này đã hết hạn (23h ' + cpNgayVN(cp.den) + ').'); return; }
+  if (Date.now() > cp.het || (x.d && cpHomNay() > x.d)) {
+    replyText(ev.replyToken, '⏰ Coupon ' + x.t + ' đã hết hạn (23h ' + cpNgayVN(x.d || cp.den) + ').'); return; }
   var ten = tenNguoiBam(ev.source), homNay = cpHomNay(), luc = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyyMMdd HH:mm');
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   var chon = null, daGiao, c;
