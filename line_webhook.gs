@@ -21,7 +21,7 @@
  */
 
 var NL = String.fromCharCode(10);
-var BOT_VER = '2026-11-27.1-cp-han-rieng';
+var BOT_VER = '2026-11-29.1-bao-cao-ve-sinh';
 
 function doGet(e) {
   // API cho trang qlst.html (xem apiQlst). Không có ?api= thì trả chuỗi kiểm bản.
@@ -228,6 +228,7 @@ var CHECKLIST = {
     { id: 'ckonl', icon: '📦', ten: 'Check lệnh chuyển kho Online', han: '09:15' },
     { id: 'ghtk',  icon: '🚚', ten: 'Check đơn GHTK chuyển kho',    han: '09:30' },
     { id: 'tugia', icon: '🏷️', ten: 'Chạy tủ và thay giá (thứ 2 & thứ 5)', han: '10:00', thu: [2, 5] },
+    { id: 'vesinh', icon: '🧽', ten: 'Báo cáo vệ sinh',              han: '10:00' },
     { id: 'toke',  icon: '🧹', ten: 'Rà soát tốc kệ (hình ảnh báo cáo)', han: '11:30' },
     { id: 'cknk',  icon: '📄', ten: 'Check phiếu (CK & NK) quá 7 ngày', han: '11:30' },
     { id: 'tthai', icon: '🔧', ten: 'Đổ tồn hàng trạng thái lỗi',    han: '14:00' },
