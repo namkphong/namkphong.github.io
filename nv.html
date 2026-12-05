@@ -6410,7 +6410,7 @@ Nhân viên... DT Trả Chậm | Tỷ Trọng Trả Chậm (%)"></textarea>
                 nen.id = 'hopTK';
                 nen.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
                 document.body.appendChild(nen);
-                var o = 'width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:9px 11px;margin:4px 0;font-size:15px;box-sizing:border-box';
+                var o = 'width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:9px 11px;margin:4px 0;font-size:15px;box-sizing:border-box;';
                 var nut = 'border:0;border-radius:10px;padding:9px 14px;font-weight:600;cursor:pointer;margin:6px 6px 0 0;';
                 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) { return '&#' + ch.charCodeAt(0) + ';'; }); }
                 function ve(tb) {
@@ -6429,8 +6429,8 @@ Nhân viên... DT Trả Chậm | Tỷ Trọng Trả Chậm (%)"></textarea>
                         h += '<div style="font-size:13px;margin-bottom:8px">✓ Đã đăng nhập <b>' + esc(p.email || '') + '</b> <a href="#" id="tkRa" style="color:#64748b;font-size:12px">đổi tài khoản</a></div>';
                         if (!c.cum) {
                             h += '<div style="font-weight:600;font-size:14px">Bước 2 — Vào cụm</div>';
-                            h += '<input id="tkCum" placeholder="Mã cụm (vd 14285)" style="' + o + '">';
-                            h += '<input id="tkNhom" type="password" autocomplete="off" placeholder="Mã nhóm bí mật của cụm" style="' + o + '">';
+                            h += '<input id="tkCum" type="text" inputmode="numeric" name="dmx-ma-cum" autocomplete="off" data-lpignore="true" placeholder="Mã cụm (vd 14285)" style="' + o + '">';
+                            h += '<input id="tkNhom" type="text" name="dmx-ma-nhom" autocomplete="off" data-lpignore="true" placeholder="Mã nhóm bí mật của cụm" style="' + o + '-webkit-text-security:disc">';
                             h += '<div style="font-size:12px;color:#64748b">Người vào cụm đầu tiên tự đặt mã nhóm (≥6 ký tự) rồi báo riêng cho quản lý khác.</div>';
                             h += '<button id="tkCumVao" style="' + nut + 'background:#2563eb;color:#fff">Vào cụm</button>';
                         } else {
@@ -6466,6 +6466,7 @@ Nhân viên... DT Trả Chậm | Tỷ Trọng Trả Chậm (%)"></textarea>
                     bat('tkCumVao', function () {
                         var cum = document.getElementById('tkCum').value.trim(), nhom = document.getElementById('tkNhom').value;
                         if (!cum || !nhom) return ve('✗ Gõ mã cụm và mã nhóm');
+                        if (!/^[0-9A-Za-z_-]{2,20}$/.test(cum)) return ve('✗ Mã cụm là số cụm, vd 14285 (không phải email — nếu trình duyệt tự điền thì xoá đi gõ lại)');
                         ve('Đang vào cụm…');
                         KhoMay.vaoCum(cum, nhom).then(function (kq) { ve('✓ Đã vào cụm ' + kq.cum + '.'); }, loi);
                     });

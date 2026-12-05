@@ -248,8 +248,8 @@ function veMay(tb){
   h+='<div class="phu" style="margin-top:6px"><b>Siêu thị của tôi</b> (được đưa lên):</div><div class="hang">'+
     (Object.keys(st).map(function(m){ return '<label class="phu"><input type="checkbox"'+(c.cua[m]?' checked':'')+' onchange="mayCua(\''+m+'\',this.checked)"> '+esc(st[m])+' ('+esc(m)+')</label>'; }).join(' ')||'<span class="phu">Chưa có số siêu thị nào trên máy.</span>')+'</div>';
   if(p) h+=c.cum?'<div class="hang phu">Cụm <b>'+esc(c.cum)+'</b> — quản lý cùng cụm xem chung số. <button class="mini phu2" onclick="KhoMay.roiCum();veMay()">Rời cụm</button></div>':
-    '<div class="hang"><input id="mCum" placeholder="Mã cụm (vd 14285)" style="flex:0 1 150px;border:1px solid var(--vien);border-radius:10px;padding:7px 10px">'+
-    '<input id="mNhom" type="password" autocomplete="off" placeholder="Mã nhóm bí mật của cụm" style="flex:1 1 180px;border:1px solid var(--vien);border-radius:10px;padding:7px 10px">'+
+    '<div class="hang"><input id="mCum" type="text" inputmode="numeric" name="dmx-ma-cum" autocomplete="off" data-lpignore="true" placeholder="Mã cụm (vd 14285)" style="flex:0 1 150px;border:1px solid var(--vien);border-radius:10px;padding:7px 10px">'+
+    '<input id="mNhom" type="text" name="dmx-ma-nhom" autocomplete="off" data-lpignore="true" placeholder="Mã nhóm bí mật của cụm" style="-webkit-text-security:disc;flex:1 1 180px;border:1px solid var(--vien);border-radius:10px;padding:7px 10px">'+
     '<button class="mini" onclick="mayVaoCum()">Vào cụm</button></div><div class="phu">Quản lý cùng cụm dùng chung số. Người vào đầu tiên đặt mã nhóm (≥6 ký tự) rồi báo riêng cho quản lý khác. Số tạm trên Supabase tự xoá sau 7 ngày (trên máy vẫn còn).</div>';
   if(p) h+='<div class="hang"><button class="mini" onclick="mayChay(\'dayHet\')">⬆ Đưa hết lên</button><button class="mini phu2" onclick="mayChay(\'keo\')">⬇ Kéo về</button></div>';
   if(tb) h+='<div class="'+(/^✗/.test(tb)?'loi':'ok')+'">'+esc(tb)+'</div>';
@@ -268,6 +268,7 @@ function mayDangNhap(){
 function mayVaoCum(){
   var cum=document.getElementById('mCum').value.trim(), nhom=document.getElementById('mNhom').value;
   if(!cum||!nhom){ veMay('✗ Gõ mã cụm và mã nhóm'); return; }
+  if(!/^[0-9A-Za-z_-]{2,20}$/.test(cum)){ veMay('✗ Mã cụm là số cụm, vd 14285 (không phải email)'); return; }
   veMay('Đang vào cụm…');
   KhoMay.vaoCum(cum,nhom).then(function(kq){ veMay('✓ Đã vào cụm '+kq.cum+(kq.so?' · đưa lên '+kq.so+' bản':'')); })
     .catch(function(x){ var m=String((x&&x.message)||x); veMay('✗ '+(/vao_cum|PGRST202|404/.test(m)?'Supabase chưa chạy file supabase/kho_so_cum.sql':m)); });
