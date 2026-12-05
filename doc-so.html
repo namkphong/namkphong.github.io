@@ -1009,7 +1009,9 @@ function hopDangNhap(){
       '<input id="dnPw" type="password" autocomplete="current-password" placeholder="Mật khẩu (từ 6 ký tự)" style="'+o+'">'+
       '<button id="dnVao" style="'+nut+'background:#2563eb;color:#fff">Đăng nhập</button>'+
       '<button id="dnTao" style="'+nut+'background:#16a34a;color:#fff">Tạo tài khoản</button>'+
-      '<button id="dnSau" style="'+nut+'background:#e2e8f0;color:#334155">Để sau</button>'+
+      // 05/12 bản 5.8.9: TRONG APP bắt buộc đăng nhập để mọi máy đều đồng bộ — chỉ cho "Để sau" khi không tới được Supabase (mất mạng)
+      (!TRONG_APP||/không tới được/.test(tb||'')?'<button id="dnSau" style="'+nut+'background:#e2e8f0;color:#334155">Để sau</button>':'')+
+      (TRONG_APP?'<div style="font-size:12px;color:#64748b;margin-top:8px">Bắt buộc trong DataSnap từ 05/12. Chưa có tài khoản: gõ tên tự đặt (vd mã cụm 14285 hoặc tên mình) + mật khẩu → bấm <b>Tạo tài khoản</b>.</div>':'')+
       (tb?'<div style="margin-top:8px;font-size:13px;color:'+(/^✗/.test(tb)?'#dc2626':'#16a34a')+'">'+esc(tb)+'</div>':'')+'</div>';
     function lay(){ var e=document.getElementById('dnEmail').value.trim(), pw=document.getElementById('dnPw').value; return e&&pw.length>=6?[e,pw]:null; }
     function xong(){
@@ -1023,14 +1025,14 @@ function hopDangNhap(){
       KhoMay.dangNhap(t[0],t[1]).then(xong,function(x){ loi(/confirm/i.test(String(x&&x.message))?'email chưa xác nhận — mở thư Supabase, bấm link rồi thử lại':x); }); };
     document.getElementById('dnTao').onclick=function(){ var t=lay(); if(!t) return ve2('✗ Gõ tên tài khoản và mật khẩu từ 6 ký tự'); ve2('Đang tạo tài khoản…');
       KhoMay.dangKy(t[0],t[1]).then(function(kq){ if(kq.daVao) xong(); else ve2('✓ Đã tạo. Mở email, bấm link xác nhận rồi quay lại bấm Đăng nhập.'); },loi); };
-    document.getElementById('dnSau').onclick=function(){ try{sessionStorage.setItem('ds_dn_sau','1');}catch(e){} nen.remove(); };
+    var sau=document.getElementById('dnSau'); if(sau) sau.onclick=function(){ try{sessionStorage.setItem('ds_dn_sau','1');}catch(e){} nen.remove(); };
   }
   document.body.appendChild(nen); ve2();
 }
 function khoiDong(){
   ve(); veBot(); veTram(); veAnhTT(); luuKho();
   (function(){ var el=document.getElementById('mayTT'); if(el) el.addEventListener('click',function(ev){ if(window.KhoMay&&!KhoMay.phien()){ ev.preventDefault(); hopDangNhap(); } }); })();
-  try{ if(window.KhoMay&&!KhoMay.phien()&&!sessionStorage.getItem('ds_dn_sau')) hopDangNhap(); }catch(e){ console.warn('[doc-so] hộp đăng nhập lỗi', e); }
+  try{ if(window.KhoMay&&!KhoMay.phien()&&(TRONG_APP||!sessionStorage.getItem('ds_dn_sau'))) hopDangNhap(); }catch(e){ console.warn('[doc-so] hộp đăng nhập lỗi', e); }
   if(CAM_CU) return;
   if(Object.keys(GOI).length&&!BOT.tat&&BOT.dau!==dauGoi()) guiBot();
   if(Object.keys(GOI).length&&TRAM.dau!==dauGoi()) henGuiTram();

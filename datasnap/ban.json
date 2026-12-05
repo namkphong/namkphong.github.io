@@ -1,9 +1,9 @@
 {
- "versionCode": 24,
- "versionName": "5.8.8",
- "toiThieu": 24,
- "apk": "DataSnap-5.8.8.apk",
- "sha256": "58ba4f04622cb852a53765c03190590dc60f2ca01f3b62048defb750a2f917dd",
+ "versionCode": 25,
+ "versionName": "5.8.9",
+ "toiThieu": 25,
+ "apk": "DataSnap-5.8.9.apk",
+ "sha256": "ab2e64bacd7a7a9f46197f8b76fe2d0ccf7eeb3e373cb5122c19314e11e2f4ae",
  "ngay": "05/12/2026",
- "ghiChu": "DMXWork đổi 04–05/12: tick siêu thị chắc hơn; Lũy kế bắt buộc đủ chi tiết NV; lượt đầu ngày bắt buộc thẻ Sức khỏe; chờ Thi đua đổ chậm buổi sáng; nhanh gần gấp đôi. Bắt buộc cập nhật."
+ "ghiChu": "Bắt buộc đăng nhập tài khoản (tên tự đặt, vd 14285) ngay trong app để mọi máy đồng bộ Supabase; quét lỗi bảng Thi đua 'Trống' thì tự tải lại. Bắt buộc cập nhật."
 }
