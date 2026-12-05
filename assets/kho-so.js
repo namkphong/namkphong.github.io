@@ -153,11 +153,23 @@
       return r;
     });
   }
+  /* 05/12: dùng chung theo cụm (supabase/kho_so_cum.sql). cfg().cum chỉ có sau khi vaoCum thành công
+   * ⇒ máy chưa vào cụm (hoặc Supabase chưa chạy file SQL) thì dòng KHÔNG có cột cum, chạy như cũ. */
+  function ganCum(d) { var cum = cfg().cum; if (cum) d.cum = cum; return d; }
+  function vaoCum(cum, maNhom) {
+    return rest('rpc/vao_cum', { method: 'POST', body: JSON.stringify({ p_cum: String(cum || '').trim(), p_ma_nhom: String(maNhom || '') }) })
+      .then(function (r) { return r.json(); }).then(function (kq) {
+        var c = cfg(); c.cum = String(kq); luuCfg(c);
+        var dl = {}; W.localStorage.setItem(K_DALEN, JSON.stringify(dl));   // đẩy lại hết để mọi dòng mang mã cụm
+        return dayCho().then(function (so) { return { cum: c.cum, so: so }; });
+      });
+  }
+  function roiCum() { var c = cfg(); delete c.cum; luuCfg(c); }
   // Đẩy lên (upsert theo id). Lọc lần cuối ở đây: siêu thị không phải "của tôi" bị bỏ, không ngoại lệ.
   function day(ds) {
     var len = (ds || []).filter(function (x) { return duocLen(x.ma); });
     if (!len.length) return Promise.resolve(0);
-    var dong = len.map(function (x) { return { id: x.id, ma: x.ma, ngay: x.ngay, ky: x.ky, k: x.k, luc: String(x.luc || ''), du_lieu: x }; });
+    var dong = len.map(function (x) { return ganCum({ id: x.id, ma: x.ma, ngay: x.ngay, ky: x.ky, k: x.k, luc: String(x.luc || ''), du_lieu: x }); });
     var phan = [], i; for (i = 0; i < dong.length; i += 50) phan.push(dong.slice(i, i + 50));
     return phan.reduce(function (p, lo) {
       return p.then(function () { return rest('kho_so?on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(lo) }); });
@@ -213,7 +225,7 @@
   function ngayCua(luc) { var d = new Date(docLuc(luc) || Date.now()); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
   function upsert(dong) {
     if (!dong.length) return Promise.resolve(0);
-    return rest('kho_so?on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(dong) })
+    return rest('kho_so?on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(dong.map(ganCum)) })
       .then(function () { return dong.length; });
   }
   function dayGoiTho(goi) {
@@ -257,5 +269,5 @@
   }
 
   W.KhoMay = { cfg: cfg, luuCfg: luuCfg, phien: phien, san: san, duocLen: duocLen, dangNhap: dangNhap, dangXuat: dangXuat, day: day, dayCho: dayCho, keo: keo, dayHet: dayHet,
-    dayGoiTho: dayGoiTho, layGoiTho: layGoiTho, dayCaiDat: dayCaiDat, layCaiDat: layCaiDat, catGoi: catGoi };
+    dayGoiTho: dayGoiTho, layGoiTho: layGoiTho, dayCaiDat: dayCaiDat, layCaiDat: layCaiDat, catGoi: catGoi, vaoCum: vaoCum, roiCum: roiCum };
 })(window);

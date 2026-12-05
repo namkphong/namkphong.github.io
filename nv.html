@@ -4960,8 +4960,12 @@ Nhân viên... DT Trả Chậm | Tỷ Trọng Trả Chậm (%)"></textarea>
              * máy chủ cũ — hai lớp đó tự lo phần ảnh lớn (ma trận nhiều ngành),
              * nên nâng số base không tái diễn bug "ô trống" hôm 02/09.
              * ============================================================ */
-            const NVS_SCALE = 1.6;       // bằng mức sieuthi.html đang dùng, đã kiểm chứng ổn
-            const NVS_CHATLUONG = 0.85;  // JPEG cho khung chat, không phải để in
+            /* 05/12/2026: ảnh bot /bc /bcnv (nv.html?tuDong=anh) nay cất Google Drive, bot gửi LINE ảnh GỐC nét
+             * + ảnh XEM TRƯỚC do Drive tự thu nhỏ (lh3 …=w1000) ⇒ hết ràng buộc 1MB/1600px cho đường này.
+             * Trước đó ép ≤900KB khiến trang cá nhân dài bị hạ chất lượng/thu nhỏ nhiều lần → anh Phong thấy MỜ. */
+            const NVS_CHO_BOT = /[?&]tuDong=anh/.test(location.search);
+            const NVS_SCALE = NVS_CHO_BOT ? 2 : 1.6;       // 1.6 = mức sieuthi.html đang dùng
+            const NVS_CHATLUONG = NVS_CHO_BOT ? 0.9 : 0.85;  // JPEG cho khung chat, không phải để in
 
             /* TRẦN CỠ ẢNH GỬI LINE.
              *
@@ -4973,8 +4977,8 @@ Nhân viên... DT Trả Chậm | Tỷ Trọng Trả Chậm (%)"></textarea>
              *
              * Nay chặn hai lớp: khống chế bề ngang trước khi chụp, rồi ép byte
              * sau khi chụp (hạ chất lượng trước vì ít hại chữ, cùng lắm mới thu nhỏ). */
-            const NVS_RONG_TOI_DA = 1600;          // px bề ngang tối đa của ảnh gửi LINE
-            const NVS_BYTE_TOI_DA = 900 * 1024;    // chừa biên dưới trần 1MB của LINE
+            const NVS_RONG_TOI_DA = NVS_CHO_BOT ? 3000 : 1600;               // px bề ngang tối đa của ảnh gửi LINE
+            const NVS_BYTE_TOI_DA = NVS_CHO_BOT ? 3500 * 1024 : 900 * 1024;   // bot: ảnh gốc ≤10MB (LINE), chặn 3,5MB cho nhẹ
 
             function nvsTyLe(rong) {
                 if (!rong || !isFinite(rong)) return NVS_SCALE;
@@ -6301,6 +6305,26 @@ Nhân viên... DT Trả Chậm | Tỷ Trọng Trả Chậm (%)"></textarea>
                     im.src = durl;
                 });
             }
+            function nenAnhToiDa(durl, byteMax) {
+                return new Promise(function (r) {
+                    var im = new Image();
+                    im.onload = function () {
+                        var c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+                        c.getContext('2d').drawImage(im, 0, 0);
+                        for (var k = 0; k < 6; k++) {
+                            var d = c.toDataURL('image/jpeg', 0.75);
+                            if ((d.length - d.indexOf(',') - 1) * 3 / 4 <= byteMax) return r(d);
+                            var c2 = document.createElement('canvas');
+                            c2.width = Math.max(1, Math.round(c.width * 0.8)); c2.height = Math.max(1, Math.round(c.height * 0.8));
+                            var x = c2.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, c2.width, c2.height);
+                            c = c2;
+                        }
+                        r(c.toDataURL('image/jpeg', 0.6));
+                    };
+                    im.onerror = function () { r(durl); };
+                    im.src = durl;
+                });
+            }
             async function guiBotAnh(than) {
                 var r = await fetch(BOT_URL_NV, { method: 'POST', body: JSON.stringify(than) });
                 var j = await r.json();
@@ -6345,8 +6369,16 @@ Nhân viên... DT Trả Chậm | Tỷ Trọng Trả Chậm (%)"></textarea>
                     for (var i = 0; i < ds.length; i++) {
                         bao(ten + ': gửi ảnh ' + (i + 1) + '/' + ds.length + ' lên bot…');
                         var kt = await kichThuocAnh(ds[i].b64);
-                        await guiBotAnh({ lenh: 'anhNV', khoa: bot.khoa, ma: ma, phien: phien, stt: i + 1, loai: ds[i].loai, ten: ds[i].ten,
-                            w: kt.w, h: kt.h, b64: String(ds[i].b64).split(',')[1] || '' });
+                        var than = { lenh: 'anhNV', khoa: bot.khoa, ma: ma, phien: phien, stt: i + 1, loai: ds[i].loai, ten: ds[i].ten,
+                            w: kt.w, h: kt.h, b64: String(ds[i].b64).split(',')[1] || '' };
+                        try { await guiBotAnh(than); }
+                        catch (e) {
+                            // Bot bản cũ (trước 05/12) chặn ảnh >1,1MB — nén lại về ≤1MB rồi gửi lần nữa, ảnh mờ hơn nhưng không mất.
+                            if (!/quá lớn/.test(e.message)) throw e;
+                            var nho = await nenAnhToiDa(ds[i].b64, 1000 * 1024), kt2 = await kichThuocAnh(nho);
+                            than.b64 = nho.split(',')[1] || ''; than.w = kt2.w; than.h = kt2.h;
+                            await guiBotAnh(than);
+                        }
                     }
                     await guiBotAnh({ lenh: 'anhXong', khoa: bot.khoa, ma: ma, phien: phien, so: ds.length, luc: goi.luc, tenST: ten });
                     dem.st++; dem.anh += ds.length;

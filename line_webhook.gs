@@ -21,7 +21,7 @@
  */
 
 var NL = String.fromCharCode(10);
-var BOT_VER = '2026-11-29.1-bao-cao-ve-sinh';
+var BOT_VER = '2026-12-05.1-anh-net';
 
 function doGet(e) {
   // API cho trang qlst.html (xem apiQlst). Không có ?api= thì trả chuỗi kiểm bản.
@@ -2138,7 +2138,7 @@ function nhanAnhNV(body) {
   var props = PropertiesService.getScriptProperties(), loi = kiemAnh(body, props);
   if (loi) return { ok: false, loi: loi };
   var ma = String(body.ma), loai = body.loai === 'bc' ? 'bc' : 'bcnv', b64 = String(body.b64 || '');
-  if (!b64 || b64.length > 1500000) return { ok: false, loi: 'ảnh rỗng hoặc quá lớn' };
+  if (!b64 || b64.length > 5000000) return { ok: false, loi: 'ảnh rỗng hoặc quá lớn' };
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var kCho = 'anhMoi|' + ma, cho = null;
@@ -2180,7 +2180,8 @@ function gioAnh(luc) {
   var d = new Date(luc); if (isNaN(d)) return '?';
   return Utilities.formatDate(d, 'Asia/Ho_Chi_Minh', 'HH:mm dd/MM');
 }
-function anhMsg(id) { return { type: 'image', originalContentUrl: urlAnh(id), previewImageUrl: urlAnh(id) }; }
+// Ảnh gốc nét (≤3,5MB, LINE cho tới 10MB); ảnh xem trước phải ≤1MB nên xin Drive thu nhỏ bằng hậu tố =w1000.
+function anhMsg(id) { return { type: 'image', originalContentUrl: urlAnh(id), previewImageUrl: urlAnh(id) + '=w1000' }; }
 function tyLeAnh(x) {
   var w = x.w || 0, h = x.h || 0;
   if (!w || !h) return '3:4';
@@ -2231,7 +2232,7 @@ function traLoiAnh(ev, loai, q) {
     var lenh = '/bc ' + (n.x.t.match(/\d{3,}/) ? n.x.t.match(/\d{3,}/)[0] : n.ten);
     return {
       type: 'bubble', size: 'kilo',
-      hero: { type: 'image', url: urlAnh(n.x.i), size: 'full', aspectMode: 'fit', aspectRatio: tyLeAnh(n.x), backgroundColor: '#0f172a',
+      hero: { type: 'image', url: urlAnh(n.x.i) + '=w1200', size: 'full', aspectMode: 'fit', aspectRatio: tyLeAnh(n.x), backgroundColor: '#0f172a',
         action: { type: 'message', label: 'Xem ảnh', text: lenh } },
       body: { type: 'box', layout: 'vertical', paddingAll: '10px', spacing: 'xs', contents: [
         { type: 'text', text: n.ten || '?', weight: 'bold', size: 'sm', wrap: true },
