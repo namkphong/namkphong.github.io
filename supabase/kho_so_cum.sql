@@ -3,8 +3,8 @@
 --
 -- Cách dùng:
 --   • Mỗi quản lý vẫn 1 tài khoản riêng (anh/chị tự tạo trong Authentication → Users, Claude không tạo hộ).
---   • Người đầu tiên vào cụm (tra-cuu.html → Supabase → "Vào cụm") đặt MÃ NHÓM bí mật cho cụm đó.
---     Quản lý khác cùng cụm gõ đúng mã cụm + mã nhóm là xem/ghi chung số. Sai mã nhóm = bị từ chối.
+--   • 05/12 (bản 2): KHÔNG còn mã nhóm. Cụm lấy TỰ ĐỘNG từ gói DataSnap (app tự nhận cụm khi quét):
+--     điện thoại/máy tính đăng nhập xong là tự vào cụm + tự tích mọi siêu thị trong gói, không phải gõ gì.
 --   • Không tham gia cụm nào thì như cũ: chỉ thấy dòng của chính mình.
 --   • Dữ liệu tạm (gói thô Lũy kế, số luyke/realtime) quá 7 ngày không cập nhật bị xoá lúc 03:00 mỗi đêm.
 --     Cài đặt nv.html (ky = 'caidat_nv', mỗi siêu thị 1 dòng) KHÔNG bị xoá — là cài đặt, không phải số tạm.
@@ -15,7 +15,7 @@ create extension if not exists pg_cron;
 
 create table if not exists public.kho_so_cum (
   cum       text primary key,                 -- mã cụm, vd '14285'
-  ma_nhom   text not null,                    -- băm bcrypt của mã nhóm, không lưu chữ thật
+  ma_nhom   text not null default '',         -- (bỏ từ bản 2, để trống)
   tao_boi   uuid references auth.users(id) on delete set null,
   tao_luc   timestamptz not null default now()
 );
@@ -39,27 +39,22 @@ create or replace function public.cum_cua_toi() returns setof text
   language sql stable security definer set search_path = public as
 $$ select cum from public.kho_so_thanh_vien where user_id = auth.uid() $$;
 
--- Vào cụm: cụm chưa có → tạo và đặt mã nhóm; đã có → phải đúng mã nhóm.
-create or replace function public.vao_cum(p_cum text, p_ma_nhom text) returns text
-  language plpgsql security definer set search_path = public, extensions as
+-- Vào cụm (bản 2): chỉ cần mã cụm — app gọi tự động bằng mã cụm trong gói DataSnap.
+alter table public.kho_so_cum alter column ma_nhom set default '';
+drop function if exists public.vao_cum(text, text);
+create or replace function public.vao_cum(p_cum text) returns text
+  language plpgsql security definer set search_path = public as
 $$
-declare h text;
 begin
   if auth.uid() is null then raise exception 'chưa đăng nhập'; end if;
   p_cum := trim(p_cum);
   if p_cum !~ '^[0-9A-Za-z_-]{2,20}$' then raise exception 'mã cụm không hợp lệ'; end if;
-  if length(coalesce(p_ma_nhom, '')) < 6 then raise exception 'mã nhóm phải từ 6 ký tự'; end if;
-  select ma_nhom into h from kho_so_cum where cum = p_cum;
-  if h is null then
-    insert into kho_so_cum (cum, ma_nhom, tao_boi) values (p_cum, crypt(p_ma_nhom, gen_salt('bf')), auth.uid());
-  elsif crypt(p_ma_nhom, h) <> h then
-    raise exception 'sai mã nhóm của cụm %', p_cum;
-  end if;
+  insert into kho_so_cum (cum, tao_boi) values (p_cum, auth.uid()) on conflict do nothing;
   insert into kho_so_thanh_vien (cum, user_id) values (p_cum, auth.uid()) on conflict do nothing;
   return p_cum;
 end $$;
-revoke all on function public.vao_cum(text, text) from public, anon;
-grant execute on function public.vao_cum(text, text) to authenticated;
+revoke all on function public.vao_cum(text) from public, anon;
+grant execute on function public.vao_cum(text) to authenticated;
 grant execute on function public.cum_cua_toi() to authenticated;
 
 -- Cột cụm trên kho_so + quyền theo cụm
@@ -84,5 +79,4 @@ select cron.schedule('kho_so_xoa_7_ngay', '0 20 * * *',
   $$ delete from public.kho_so where ky <> 'caidat_nv' and cap_nhat < now() - interval '7 days' $$);
 
 -- Xem ai đang ở cụm nào:   select * from public.kho_so_thanh_vien;
--- Đổi mã nhóm một cụm:      update public.kho_so_cum set ma_nhom = crypt('ma-moi', gen_salt('bf')) where cum = '14285';
 -- Mời ai ra khỏi cụm:       delete from public.kho_so_thanh_vien where cum = '14285' and user_id = '<uuid>';

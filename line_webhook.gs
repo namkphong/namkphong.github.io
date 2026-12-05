@@ -21,7 +21,7 @@
  */
 
 var NL = String.fromCharCode(10);
-var BOT_VER = '2026-12-05.1-anh-net';
+var BOT_VER = '2026-12-05.2-anh-supabase';
 
 function doGet(e) {
   // API cho trang qlst.html (xem apiQlst). Không có ?api= thì trả chuỗi kiểm bản.
@@ -2114,6 +2114,11 @@ function xoaCoupon() {
  * Ảnh nằm trong thư mục Drive của tài khoản chạy bot (Script Property 'anhFolder'), chia sẻ "ai có link"
  * vì LINE phải tải được ảnh. Lượt mới xong thì bộ ảnh cũ vào thùng rác. Lượt dở dang (mất mạng giữa chừng)
  * không thay bộ đang dùng. CẦN QUYỀN DRIVE: chạy capQuyenDrive() 1 lần trong trình soạn Apps Script. */
+/* 05/12/2026: Google Drive của tài khoản chạy bot HẾT BỘ NHỚ (27/15 GB) → createFile ném "vượt quá giới hạn: Drive"
+ * suốt từ 03/12. Từ nay nv.html tự tải ảnh lên Supabase Storage (bucket công khai 'anh-bot', ảnh ≤1MB, ghi đè theo
+ * đường cố định) rồi chỉ gửi bot {url}. Bot không đụng Drive nữa; mục ảnh mang 'u' (link) thay cho 'i' (id Drive).
+ * Nhánh b64 → Drive giữ lại cho nv.html cũ. */
+var ANH_SUPA = 'https://aycqpmyqlsylikyfmpsd.supabase.co/storage/v1/object/public/anh-bot/';
 var ANH_THU_MUC = 'DataSnap - ảnh bot LINE (tự xoá ảnh cũ)';
 function capQuyenDrive() { return thuMucAnh().getUrl(); }
 function thuMucAnh() {
@@ -2123,7 +2128,7 @@ function thuMucAnh() {
   props.setProperty('anhFolder', moi.getId());
   return moi;
 }
-function boAnh(ds) { (ds || []).forEach(function (a) { try { DriveApp.getFileById(a.i).setTrashed(true); } catch (e) {} }); }
+function boAnh(ds) { (ds || []).forEach(function (a) { if (!a.i) return; try { DriveApp.getFileById(a.i).setTrashed(true); } catch (e) {} }); }
 function urlAnh(id) { return 'https://lh3.googleusercontent.com/d/' + id; }
 function docAnhST(props, ma) { try { return JSON.parse(props.getProperty('anh|' + ma) || 'null'); } catch (e) { return null; } }
 function kiemAnh(body, props) {
@@ -2137,19 +2142,25 @@ function kiemAnh(body, props) {
 function nhanAnhNV(body) {
   var props = PropertiesService.getScriptProperties(), loi = kiemAnh(body, props);
   if (loi) return { ok: false, loi: loi };
-  var ma = String(body.ma), loai = body.loai === 'bc' ? 'bc' : 'bcnv', b64 = String(body.b64 || '');
-  if (!b64 || b64.length > 5000000) return { ok: false, loi: 'ảnh rỗng hoặc quá lớn' };
+  var ma = String(body.ma), loai = body.loai === 'bc' ? 'bc' : 'bcnv', b64 = String(body.b64 || ''), url = String(body.url || '');
+  if (url && (url.indexOf(ANH_SUPA) !== 0 || url.length > 400 || /["'<>\s]/.test(url))) return { ok: false, loi: 'link ảnh không phải kho anh-bot' };
+  if (!url && (!b64 || b64.length > 5000000)) return { ok: false, loi: 'ảnh rỗng hoặc quá lớn' };
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var kCho = 'anhMoi|' + ma, cho = null;
     try { cho = JSON.parse(props.getProperty(kCho) || 'null'); } catch (e) {}
     if (!cho || cho.p !== String(body.phien)) { if (cho) boAnh(cho.ds); cho = { p: String(body.phien), ds: [] }; }
     if (cho.ds.length >= 40) return { ok: false, loi: 'quá 40 ảnh một lượt' };
-    var blob = Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', loai + '_' + ma + '_' + (+body.stt || 0) + '.jpg');
-    var f = thuMucAnh().createFile(blob);
-    try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); }
-    catch (e) { f.setTrashed(true); return { ok: false, loi: 'Drive không cho chia sẻ ảnh bằng link: ' + e }; }
-    cho.ds.push({ i: f.getId(), l: loai, t: String(body.ten || '').slice(0, 60), w: Math.round(+body.w || 0), h: Math.round(+body.h || 0) });
+    var muc = { l: loai };
+    if (url) muc.u = url;
+    else {
+      var blob = Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', loai + '_' + ma + '_' + (+body.stt || 0) + '.jpg');
+      var f = thuMucAnh().createFile(blob);
+      try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); }
+      catch (e) { f.setTrashed(true); return { ok: false, loi: 'Drive không cho chia sẻ ảnh bằng link: ' + e }; }
+      muc.i = f.getId();
+    }
+    cho.ds.push({ i: muc.i, u: muc.u, l: loai, t: String(body.ten || '').slice(0, 60), w: Math.round(+body.w || 0), h: Math.round(+body.h || 0) });
     props.setProperty(kCho, JSON.stringify(cho));
     return { ok: true, da: cho.ds.length };
   } finally { lock.releaseLock(); }
@@ -2181,7 +2192,9 @@ function gioAnh(luc) {
   return Utilities.formatDate(d, 'Asia/Ho_Chi_Minh', 'HH:mm dd/MM');
 }
 // Ảnh gốc nét (≤3,5MB, LINE cho tới 10MB); ảnh xem trước phải ≤1MB nên xin Drive thu nhỏ bằng hậu tố =w1000.
-function anhMsg(id) { return { type: 'image', originalContentUrl: urlAnh(id), previewImageUrl: urlAnh(id) + '=w1000' }; }
+// x = mục ảnh {i: id Drive (cũ) | u: link Supabase (từ 05/12, ảnh ≤1MB nên dùng chung cho xem trước)}
+function anhMsg(x) { return x.u ? { type: 'image', originalContentUrl: x.u, previewImageUrl: x.u } : { type: 'image', originalContentUrl: urlAnh(x.i), previewImageUrl: urlAnh(x.i) + '=w1000' }; }
+function urlHero(x) { return x.u || (urlAnh(x.i) + '=w1200'); }
 function tyLeAnh(x) {
   var w = x.w || 0, h = x.h || 0;
   if (!w || !h) return '3:4';
@@ -2210,7 +2223,7 @@ function traLoiAnh(ev, loai, q) {
   var dau = bo.map(function (a) { return a.ten + ' · số lúc ' + gioAnh(a.luc); }).join(NL) + (cu ? NL + '⚠ Ảnh dựng từ số đã quá 20 tiếng — quét Lũy kế lại để có ảnh mới.' : '');
   if (loai === 'bcnv') {
     var msgs = [];
-    bo.forEach(function (a) { a.ds.forEach(function (x) { if (x.l === 'bcnv') msgs.push(anhMsg(x.i)); }); });
+    bo.forEach(function (a) { a.ds.forEach(function (x) { if (x.l === 'bcnv') msgs.push(anhMsg(x)); }); });
     if (!msgs.length) { replyText(ev.replyToken, 'Lượt ảnh mới nhất không có ảnh thi đua ngành hàng.'); return; }
     reply(ev.replyToken, [{ type: 'text', text: '📊 HIỆU QUẢ THI ĐUA NGÀNH HÀNG THEO NV' + NL + dau }].concat(msgs.slice(0, 4)));
     return;
@@ -2225,14 +2238,14 @@ function traLoiAnh(ev, loai, q) {
     if (!hit.length) { replyText(ev.replyToken, 'Không thấy nhân viên "' + q + '" trong ảnh mới nhất. Gõ /bc để xem danh sách rồi bấm vào người cần xem.'); return; }
     var chu = hit.length > 4 ? NL + '(' + hit.length + ' người trùng tên, gửi 4 người đầu — gõ thêm họ để lọc)' : '';
     reply(ev.replyToken, [{ type: 'text', text: '👤 Trang cá nhân: ' + hit.slice(0, 4).map(function (n) { return n.ten; }).join(', ') + NL + dau + chu }]
-      .concat(hit.slice(0, 4).map(function (n) { return anhMsg(n.x.i); })));
+      .concat(hit.slice(0, 4).map(function (n) { return anhMsg(n.x); })));
     return;
   }
   var bubbles = nv.slice(0, 24).map(function (n) {
     var lenh = '/bc ' + (n.x.t.match(/\d{3,}/) ? n.x.t.match(/\d{3,}/)[0] : n.ten);
     return {
       type: 'bubble', size: 'kilo',
-      hero: { type: 'image', url: urlAnh(n.x.i) + '=w1200', size: 'full', aspectMode: 'fit', aspectRatio: tyLeAnh(n.x), backgroundColor: '#0f172a',
+      hero: { type: 'image', url: urlHero(n.x), size: 'full', aspectMode: 'fit', aspectRatio: tyLeAnh(n.x), backgroundColor: '#0f172a',
         action: { type: 'message', label: 'Xem ảnh', text: lenh } },
       body: { type: 'box', layout: 'vertical', paddingAll: '10px', spacing: 'xs', contents: [
         { type: 'text', text: n.ten || '?', weight: 'bold', size: 'sm', wrap: true },

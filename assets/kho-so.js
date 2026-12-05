@@ -171,13 +171,55 @@
   /* 05/12: dùng chung theo cụm (supabase/kho_so_cum.sql). cfg().cum chỉ có sau khi vaoCum thành công
    * ⇒ máy chưa vào cụm (hoặc Supabase chưa chạy file SQL) thì dòng KHÔNG có cột cum, chạy như cũ. */
   function ganCum(d) { var cum = cfg().cum; if (cum) d.cum = cum; return d; }
-  function vaoCum(cum, maNhom) {
-    return rest('rpc/vao_cum', { method: 'POST', body: JSON.stringify({ p_cum: String(cum || '').trim(), p_ma_nhom: String(maNhom || '') }) })
+  function vaoCum(cum) {
+    return rest('rpc/vao_cum', { method: 'POST', body: JSON.stringify({ p_cum: String(cum || '').trim() }) })
       .then(function (r) { return r.json(); }).then(function (kq) {
-        var c = cfg(); c.cum = String(kq); luuCfg(c);
-        var dl = {}; W.localStorage.setItem(K_DALEN, JSON.stringify(dl));   // đẩy lại hết để mọi dòng mang mã cụm
+        var c = cfg(); var moi = c.cum !== String(kq); c.cum = String(kq); luuCfg(c);
+        if (moi) W.localStorage.setItem(K_DALEN, JSON.stringify({}));   // đẩy lại hết để mọi dòng mang mã cụm
         return dayCho().then(function (so) { return { cum: c.cum, so: so }; });
       });
+  }
+  /* 05/12 (bản 2): KHÔNG gõ gì. Cụm + siêu thị lấy từ gói DataSnap (app tự nhận cụm khi quét — goi.cum,
+   * goi.lan[].sieuThi.ma). Tự tích "của tôi" mọi siêu thị trong gói, trừ siêu thị đã ẩn (⚙ doc-so).
+   * Trả mã cụm (hoặc null). Gọi được nhiều lần: đã đúng cụm thì không gọi Supabase. */
+  var MA_CUM = /^[0-9A-Za-z_-]{2,20}$/;
+  function tuNhanCum(goi) {
+    if (!phien() || !goi) return Promise.resolve(cfg().cum || null);
+    var c = cfg(), an = jget('dmxsnap_anst_v1', {}), doi = false;
+    (goi.lan || []).forEach(function (l) {
+      var m = l.sieuThi && String(l.sieuThi.ma || '');
+      if (/^\d{2,6}$/.test(m) && !an[m] && !c.cua[m]) { c.cua[m] = 1; doi = true; }
+    });
+    if (doi) luuCfg(c);
+    var cum = String(goi.cum || '').trim();
+    if (!MA_CUM.test(cum) || c.cum === cum) return Promise.resolve(c.cum || null);
+    return vaoCum(cum).then(function (kq) { return kq.cum; });
+  }
+  // Máy mới (máy tính): chưa có gói trên máy → tìm gói thô mà điện thoại CÙNG TÀI KHOẢN đã đẩy lên.
+  function timCum() {
+    if (!phien()) return Promise.resolve(null);
+    return rest('kho_so?select=ma,cumGoi:du_lieu->>cum&ky=eq.goi_luyke&order=cap_nhat.desc')
+      .then(function (r) { return r.json(); }).then(function (ds) {
+        var cum = null, lan = [];
+        ds.forEach(function (d) { if (!cum && MA_CUM.test(d.cumGoi || '')) cum = d.cumGoi; });
+        ds.forEach(function (d) { if (d.cumGoi === cum) lan.push({ sieuThi: { ma: d.ma } }); });
+        return cum ? tuNhanCum({ cum: cum, lan: lan }) : null;
+      });
+  }
+  /* 05/12: ảnh /bc /bcnv cho bot → Supabase Storage bucket 'anh-bot' (supabase/anh_bot.sql), ghi đè theo đường cố định.
+   * durl = dataURL JPEG. Trả link công khai kèm ?v= (LINE giữ ảnh theo link, đổi v để nhận ảnh mới). */
+  function taiAnh(duongDan, durl, v) {
+    var b64 = String(durl).split(',')[1] || '', bin = atob(b64), u8 = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return token().then(function (tk) {
+      return fetch(goc() + '/storage/v1/object/anh-bot/' + duongDan, {
+        method: 'POST', headers: { apikey: cfg().key, Authorization: 'Bearer ' + tk, 'Content-Type': 'image/jpeg', 'x-upsert': 'true', 'Cache-Control': 'max-age=60' },
+        body: new Blob([u8], { type: 'image/jpeg' })
+      });
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (t) { throw new Error('Supabase ảnh ' + r.status + ': ' + t.slice(0, 160)); });
+      return goc() + '/storage/v1/object/public/anh-bot/' + duongDan + '?v=' + encodeURIComponent(v || Date.now());
+    });
   }
   function roiCum() { var c = cfg(); delete c.cum; luuCfg(c); }
   // Đẩy lên (upsert theo id). Lọc lần cuối ở đây: siêu thị không phải "của tôi" bị bỏ, không ngoại lệ.
@@ -284,5 +326,5 @@
   }
 
   W.KhoMay = { cfg: cfg, luuCfg: luuCfg, phien: phien, san: san, duocLen: duocLen, dangNhap: dangNhap, dangKy: dangKy, dangXuat: dangXuat, day: day, dayCho: dayCho, keo: keo, dayHet: dayHet,
-    dayGoiTho: dayGoiTho, layGoiTho: layGoiTho, dayCaiDat: dayCaiDat, layCaiDat: layCaiDat, catGoi: catGoi, vaoCum: vaoCum, roiCum: roiCum };
+    dayGoiTho: dayGoiTho, layGoiTho: layGoiTho, dayCaiDat: dayCaiDat, layCaiDat: layCaiDat, catGoi: catGoi, vaoCum: vaoCum, roiCum: roiCum, tuNhanCum: tuNhanCum, timCum: timCum, taiAnh: taiAnh };
 })(window);

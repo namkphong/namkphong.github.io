@@ -918,7 +918,9 @@ function khoaTrangCu(b,dang){
 function luuKho(){
   if(!window.KhoSo) return;
   veMayTT('☁ Supabase: đang lưu…');
-  KhoSo.luuGoi(GOI).catch(function(){}).then(function(){ return window.KhoMay && KhoMay.dayCho(); })
+  // 05/12: tự vào cụm + tự tích siêu thị theo gói vừa quét (không phải gõ mã cụm, không mã nhóm)
+  KhoSo.luuGoi(GOI).catch(function(){}).then(function(){ return window.KhoMay && KhoMay.tuNhanCum && KhoMay.tuNhanCum(GOI.luyke||GOI.realtime).catch(function(e){ console.warn('[doc-so] tự nhận cụm lỗi', e); }); })
+    .then(function(){ return window.KhoMay && KhoMay.dayCho(); })
     .then(function(){ return dayGoiThoLK(); })
     .then(function(){ veMayTT(); }, function(){ veMayTT(); });
 }
