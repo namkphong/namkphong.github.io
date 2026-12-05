@@ -1,9 +1,9 @@
 {
- "versionCode": 22,
- "versionName": "5.8.6",
- "toiThieu": 22,
- "apk": "DataSnap-5.8.6.apk",
- "sha256": "f556fc0a9ba25e12d4634b3883a368a1996c92d81a390f628332503071ed5244",
- "ngay": "19/11/2026",
- "ghiChu": "DMXWork bỏ thẻ Tổng hợp (19/11): quét 4 thẻ/siêu thị, hết báo thiếu Tổng hợp; tìm nút lọc siêu thị nhanh hơn — mỗi lần quét nhanh hơn khoảng 3 phút."
+ "versionCode": 24,
+ "versionName": "5.8.8",
+ "toiThieu": 24,
+ "apk": "DataSnap-5.8.8.apk",
+ "sha256": "58ba4f04622cb852a53765c03190590dc60f2ca01f3b62048defb750a2f917dd",
+ "ngay": "05/12/2026",
+ "ghiChu": "DMXWork đổi 04–05/12: tick siêu thị chắc hơn; Lũy kế bắt buộc đủ chi tiết NV; lượt đầu ngày bắt buộc thẻ Sức khỏe; chờ Thi đua đổ chậm buổi sáng; nhanh gần gấp đôi. Bắt buộc cập nhật."
 }

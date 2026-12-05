@@ -227,6 +227,8 @@
       if (!reNhan.test(chu[i])) continue;
       var ra = { nhan: chu[i], giaTri: null, phu: null };
       for (var j = i + 1; j < Math.min(chu.length, i + 6); j++) {
+        // 04/12: ô chưa có số hiện "—" → DỪNG (trước đây trượt sang lấy số của ô kế bên: tỷ trọng trả chậm = % HT LNQĐ)
+        if (ra.giaTri == null && (/^[—–-]$/.test(chu[j]) || /^(Xem đủ chữ|Cách tính):/.test(chu[j]))) return ra;
         if (ra.giaTri == null && /^[-+]?[\d.,]+%?$/.test(chu[j])) ra.giaTri = so(chu[j]);   // "+12.5%" (SSG)
         else if (ra.giaTri != null && !ra.phu) { ra.phu = chu[j]; break; }
       }
