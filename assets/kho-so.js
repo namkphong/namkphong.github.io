@@ -134,6 +134,21 @@
     }); });
   }
   function dangNhap(email, matKhau) { return goiAuth('password', { email: email, password: matKhau }); }
+  // 05/12: quản lý TỰ tạo tài khoản (nv.html). Supabase bật xác nhận email → trả {canXacNhan:true}, chưa có phiên;
+  // tắt xác nhận → có phiên ngay. Mật khẩu chỉ đi thẳng tới Supabase, không lưu trên máy.
+  function dangKy(email, matKhau) {
+    return fetch(goc() + '/auth/v1/signup', {
+      method: 'POST', headers: { apikey: cfg().key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email, password: matKhau })
+    }).then(function (r) { return r.json().then(function (j) {
+      if (!r.ok) throw new Error(/already|registered|exists/i.test(j.msg || j.message || j.error_code || '') ? 'email này đã có tài khoản — bấm Đăng nhập'
+        : (j.msg || j.message || j.error_description || ('Tạo tài khoản lỗi ' + r.status)));
+      if (j.access_token) {
+        W.localStorage.setItem(K_PHIEN, JSON.stringify({ access_token: j.access_token, refresh_token: j.refresh_token, het: Date.now() + (j.expires_in || 3600) * 1000, email: email }));
+        return { daVao: true };
+      }
+      return { canXacNhan: true };
+    }); });
+  }
   function dangXuat() { W.localStorage.removeItem(K_PHIEN); }
   function token() {
     var p = phien(); if (!p) return Promise.reject(new Error('Chưa đăng nhập Supabase'));
@@ -268,6 +283,6 @@
       .then(function (r) { return r.json(); }).then(function (ds) { var o = {}; ds.forEach(function (d) { o[d.ma] = d.du_lieu; }); return o; });
   }
 
-  W.KhoMay = { cfg: cfg, luuCfg: luuCfg, phien: phien, san: san, duocLen: duocLen, dangNhap: dangNhap, dangXuat: dangXuat, day: day, dayCho: dayCho, keo: keo, dayHet: dayHet,
+  W.KhoMay = { cfg: cfg, luuCfg: luuCfg, phien: phien, san: san, duocLen: duocLen, dangNhap: dangNhap, dangKy: dangKy, dangXuat: dangXuat, day: day, dayCho: dayCho, keo: keo, dayHet: dayHet,
     dayGoiTho: dayGoiTho, layGoiTho: layGoiTho, dayCaiDat: dayCaiDat, layCaiDat: layCaiDat, catGoi: catGoi, vaoCum: vaoCum, roiCum: roiCum };
 })(window);

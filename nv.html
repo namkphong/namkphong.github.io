@@ -6396,8 +6396,96 @@ Nhân viên... DT Trả Chậm | Tỷ Trọng Trả Chậm (%)"></textarea>
                     await nghi(200);
                 }
             }
+            /* 05/12/2026: YÊU CẦU mỗi quản lý có tài khoản riêng + vào cụm. Mở nv.html mà máy chưa đăng nhập /
+               chưa vào cụm / chưa chọn siêu thị → hiện hộp này (ẩn khi chạy ngầm ?tuDong=anh). "Để sau" chỉ ẩn
+               tới lần mở trang sau. Quản lý TỰ gõ email + mật khẩu; mật khẩu đi thẳng tới Supabase, không lưu. */
+            function canTaiKhoan() {
+                if (!window.KhoMay) return false;
+                var c = KhoMay.cfg();
+                return !KhoMay.phien() || !c.cum || !Object.keys(c.cua).some(KhoMay.duocLen);
+            }
+            function hopTaiKhoan() {
+                if (document.getElementById('hopTK')) return;
+                var nen = document.createElement('div');
+                nen.id = 'hopTK';
+                nen.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+                document.body.appendChild(nen);
+                var o = 'width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:9px 11px;margin:4px 0;font-size:15px;box-sizing:border-box';
+                var nut = 'border:0;border-radius:10px;padding:9px 14px;font-weight:600;cursor:pointer;margin:6px 6px 0 0;';
+                function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) { return '&#' + ch.charCodeAt(0) + ';'; }); }
+                function ve(tb) {
+                    var c = KhoMay.cfg(), p = KhoMay.phien(), h = '';
+                    h += '<div style="background:#fff;border-radius:16px;max-width:440px;width:100%;padding:18px 18px 14px;box-shadow:0 20px 50px rgba(0,0,0,.3);max-height:92vh;overflow:auto;font-family:inherit">';
+                    h += '<div style="font-size:18px;font-weight:700;margin-bottom:4px">🔐 Tài khoản quản lý</div>';
+                    h += '<div style="font-size:13px;color:#475569;margin-bottom:10px">Mỗi quản lý dùng <b>tài khoản riêng</b> để nhận số từ điện thoại và dùng chung số với quản lý cùng cụm (ảnh /bc /bcnv, /thidua). Số tạm trên mây tự xoá sau 7 ngày.</div>';
+                    if (!p) {
+                        h += '<div style="font-weight:600;font-size:14px">Bước 1 — Tạo tài khoản hoặc đăng nhập</div>';
+                        h += '<input id="tkEmail" type="email" autocomplete="username" placeholder="Email của anh/chị" style="' + o + '">';
+                        h += '<input id="tkPw" type="password" autocomplete="new-password" placeholder="Mật khẩu (từ 6 ký tự)" style="' + o + '">';
+                        h += '<button id="tkTao" style="' + nut + 'background:#16a34a;color:#fff">Tạo tài khoản</button>';
+                        h += '<button id="tkVao" style="' + nut + 'background:#2563eb;color:#fff">Đăng nhập</button>';
+                        h += '<div style="font-size:12px;color:#64748b;margin-top:6px">Tạo xong, nếu có thư xác nhận gửi tới email thì bấm link trong thư rồi quay lại bấm Đăng nhập.</div>';
+                    } else {
+                        h += '<div style="font-size:13px;margin-bottom:8px">✓ Đã đăng nhập <b>' + esc(p.email || '') + '</b> <a href="#" id="tkRa" style="color:#64748b;font-size:12px">đổi tài khoản</a></div>';
+                        if (!c.cum) {
+                            h += '<div style="font-weight:600;font-size:14px">Bước 2 — Vào cụm</div>';
+                            h += '<input id="tkCum" placeholder="Mã cụm (vd 14285)" style="' + o + '">';
+                            h += '<input id="tkNhom" type="password" autocomplete="off" placeholder="Mã nhóm bí mật của cụm" style="' + o + '">';
+                            h += '<div style="font-size:12px;color:#64748b">Người vào cụm đầu tiên tự đặt mã nhóm (≥6 ký tự) rồi báo riêng cho quản lý khác.</div>';
+                            h += '<button id="tkCumVao" style="' + nut + 'background:#2563eb;color:#fff">Vào cụm</button>';
+                        } else {
+                            h += '<div style="font-size:13px;margin-bottom:8px">✓ Cụm <b>' + esc(c.cum) + '</b></div>';
+                            var m = jget(K_MATRANG) || {}, an = jget('dmxsnap_anst_v1') || {}, ds = [];
+                            Object.keys(m).forEach(function (ten) { if (!an[m[ten]] && !ds.some(function (x) { return x.ma === m[ten]; })) ds.push({ ma: m[ten], ten: ten }); });
+                            h += '<div style="font-weight:600;font-size:14px">Bước 3 — Siêu thị anh/chị quản lý</div>';
+                            h += ds.length ? ds.map(function (x) { return '<label style="display:block;font-size:14px;margin:4px 0"><input type="checkbox" class="tkSt" value="' + esc(x.ma) + '"' + (c.cua[x.ma] ? ' checked' : '') + '> ' + esc(x.ten) + ' (' + esc(x.ma) + ')</label>'; }).join('')
+                                : '<div style="font-size:12px;color:#64748b">Máy chưa biết mã siêu thị nào — gõ mã (cách nhau dấu phẩy):</div>';
+                            h += '<input id="tkMaThem" placeholder="Thêm mã siêu thị, vd 396, 8807" style="' + o + '">';
+                            h += '<button id="tkLuuSt" style="' + nut + 'background:#16a34a;color:#fff">Lưu & bắt đầu</button>';
+                        }
+                    }
+                    h += '<button id="tkSau" style="' + nut + 'background:#e2e8f0;color:#334155">Để sau</button>';
+                    if (tb) h += '<div style="margin-top:8px;font-size:13px;color:' + (/^✗/.test(tb) ? '#dc2626' : '#16a34a') + '">' + esc(tb) + '</div>';
+                    h += '</div>';
+                    nen.innerHTML = h;
+                    function bat(id, f) { var e = document.getElementById(id); if (e) e.onclick = function (ev) { ev.preventDefault(); f(); }; }
+                    function loi(x) { ve('✗ ' + ((x && x.message) || x) + (/fetch/i.test(String(x)) ? ' — không tới được Supabase' : '')); }
+                    function layTK() { var e = document.getElementById('tkEmail').value.trim(), pw = document.getElementById('tkPw').value; return e && pw.length >= 6 ? [e, pw] : null; }
+                    bat('tkTao', function () {
+                        var t = layTK(); if (!t) return ve('✗ Gõ email và mật khẩu từ 6 ký tự');
+                        ve('Đang tạo tài khoản…');
+                        KhoMay.dangKy(t[0], t[1]).then(function (kq) { ve(kq.daVao ? '✓ Đã tạo và đăng nhập.' : '✓ Đã tạo. Mở email ' + t[0] + ', bấm link xác nhận, rồi quay lại bấm Đăng nhập.'); }, loi);
+                    });
+                    bat('tkVao', function () {
+                        var t = layTK(); if (!t) return ve('✗ Gõ email và mật khẩu');
+                        ve('Đang đăng nhập…');
+                        KhoMay.dangNhap(t[0], t[1]).then(function () { ve('✓ Đã đăng nhập.'); },
+                            function (x) { loi(/confirm/i.test(String(x && x.message)) ? 'email chưa xác nhận — mở thư Supabase, bấm link rồi thử lại' : x); });
+                    });
+                    bat('tkRa', function () { KhoMay.dangXuat(); ve(); });
+                    bat('tkCumVao', function () {
+                        var cum = document.getElementById('tkCum').value.trim(), nhom = document.getElementById('tkNhom').value;
+                        if (!cum || !nhom) return ve('✗ Gõ mã cụm và mã nhóm');
+                        ve('Đang vào cụm…');
+                        KhoMay.vaoCum(cum, nhom).then(function (kq) { ve('✓ Đã vào cụm ' + kq.cum + '.'); }, loi);
+                    });
+                    bat('tkLuuSt', function () {
+                        var c2 = KhoMay.cfg(); c2.cua = {};
+                        [].forEach.call(document.querySelectorAll('.tkSt'), function (e) { if (e.checked) c2.cua[e.value] = 1; });
+                        document.getElementById('tkMaThem').value.split(/[,\s]+/).forEach(function (x) { if (/^\d{3,6}$/.test(x)) c2.cua[x] = 1; });
+                        if (!Object.keys(c2.cua).length) return ve('✗ Chọn hoặc gõ ít nhất một siêu thị');
+                        KhoMay.luuCfg(c2);
+                        ve('✓ Xong — đang tải lại trang để lấy số…');
+                        setTimeout(function () { location.reload(); }, 800);
+                    });
+                    bat('tkSau', function () { sessionStorage.setItem('nv_tk_de_sau', '1'); nen.remove(); });
+                }
+                ve();
+            }
+
             (async function khoiDongKho() {
                 await choTrangSan();
+                if (!TU_DONG && canTaiKhoan() && !sessionStorage.getItem('nv_tk_de_sau')) hopTaiKhoan();
                 if (!window.KhoMay || !KhoMay.san()) {
                     if (TU_DONG) xongTuDong({ ok: false, loi: 'máy này chưa đăng nhập Supabase / chưa tích siêu thị "của tôi" (tra-cuu.html)' });
                     return;
