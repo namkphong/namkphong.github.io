@@ -133,14 +133,34 @@
       W.localStorage.setItem(K_PHIEN, JSON.stringify(p)); return p;
     }); });
   }
-  function dangNhap(email, matKhau) { return goiAuth('password', { email: email, password: matKhau }); }
+  /* 05/12: TÊN TÀI KHOẢN thay email. Supabase bắt buộc email, nên tên không có '@' (vd '14285', 'phong.396') được đổi
+   * NGẦM thành '<tên>@tk.invalid' — đuôi .invalid không bao giờ tồn tại (RFC 2606) nên không thư nào đi ra ngoài.
+   * Cần TẮT "Confirm email" trong Supabase (Authentication → Sign In / Providers → Email), nếu không tài khoản tên
+   * sẽ kẹt chờ xác nhận. Gõ email thật vẫn dùng được như cũ. */
+  var DUOI_TEN = '@tk.invalid';
+  function emailTu(ten) {
+    ten = String(ten || '').trim();
+    if (ten.indexOf('@') >= 0) return ten;
+    var t = ten.toLowerCase();
+    if (!/^[a-z0-9._-]{3,40}$/.test(t)) throw new Error('tên tài khoản 3–40 ký tự, chỉ chữ không dấu, số, dấu . _ - (vd 14285, phong.396)');
+    return t + DUOI_TEN;
+  }
+  function tenHien(email) { email = String(email || ''); return email.slice(-DUOI_TEN.length) === DUOI_TEN ? email.slice(0, -DUOI_TEN.length) : email; }
+  function dangNhap(ten, matKhau) {
+    var email; try { email = emailTu(ten); } catch (e) { return Promise.reject(e); }
+    return goiAuth('password', { email: email, password: matKhau }).catch(function (e) {
+      if (/invalid login|invalid_credentials/i.test(e.message)) e.message = 'sai tên tài khoản hoặc mật khẩu';
+      throw e;
+    });
+  }
   // 05/12: quản lý TỰ tạo tài khoản (nv.html). Supabase bật xác nhận email → trả {canXacNhan:true}, chưa có phiên;
   // tắt xác nhận → có phiên ngay. Mật khẩu chỉ đi thẳng tới Supabase, không lưu trên máy.
-  function dangKy(email, matKhau) {
+  function dangKy(ten, matKhau) {
+    var email; try { email = emailTu(ten); } catch (e) { return Promise.reject(e); }
     return fetch(goc() + '/auth/v1/signup', {
       method: 'POST', headers: { apikey: cfg().key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email, password: matKhau })
     }).then(function (r) { return r.json().then(function (j) {
-      if (!r.ok) throw new Error(/already|registered|exists/i.test(j.msg || j.message || j.error_code || '') ? 'email này đã có tài khoản — bấm Đăng nhập'
+      if (!r.ok) throw new Error(/already|registered|exists/i.test(j.msg || j.message || j.error_code || '') ? 'tên/email này đã có tài khoản — bấm Đăng nhập'
         : (j.msg || j.message || j.error_description || ('Tạo tài khoản lỗi ' + r.status)));
       if (j.access_token) {
         W.localStorage.setItem(K_PHIEN, JSON.stringify({ access_token: j.access_token, refresh_token: j.refresh_token, het: Date.now() + (j.expires_in || 3600) * 1000, email: email }));
@@ -325,6 +345,6 @@
       .then(function (r) { return r.json(); }).then(function (ds) { var o = {}; ds.forEach(function (d) { o[d.ma] = d.du_lieu; }); return o; });
   }
 
-  W.KhoMay = { cfg: cfg, luuCfg: luuCfg, phien: phien, san: san, duocLen: duocLen, dangNhap: dangNhap, dangKy: dangKy, dangXuat: dangXuat, day: day, dayCho: dayCho, keo: keo, dayHet: dayHet,
+  W.KhoMay = { cfg: cfg, luuCfg: luuCfg, phien: phien, san: san, duocLen: duocLen, dangNhap: dangNhap, dangKy: dangKy, tenHien: tenHien, dangXuat: dangXuat, day: day, dayCho: dayCho, keo: keo, dayHet: dayHet,
     dayGoiTho: dayGoiTho, layGoiTho: layGoiTho, dayCaiDat: dayCaiDat, layCaiDat: layCaiDat, catGoi: catGoi, vaoCum: vaoCum, roiCum: roiCum, tuNhanCum: tuNhanCum, timCum: timCum, taiAnh: taiAnh };
 })(window);

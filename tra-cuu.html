@@ -241,10 +241,10 @@ function veMay(tb){
     '— '+cua.map(function(m){return st[m]||m;}).join(', ')+(c.lanDay?' · đưa lên lần cuối '+new Date(c.lanDay).toLocaleString('vi-VN'):'');
   var h='<div class="hang"><input id="mUrl" style="flex:1 1 260px;border:1px solid var(--vien);border-radius:10px;padding:7px 10px" placeholder="https://xxxx.supabase.co" value="'+esc(c.url||MAY_MAC.url)+'">'+
     '<input id="mKey" style="flex:1 1 260px;border:1px solid var(--vien);border-radius:10px;padding:7px 10px" placeholder="publishable key" value="'+esc(c.key||MAY_MAC.key)+'"></div>';
-  if(!p) h+='<div class="hang"><input id="mEmail" type="email" autocomplete="username" placeholder="Email Supabase" style="flex:1 1 200px;border:1px solid var(--vien);border-radius:10px;padding:7px 10px">'+
+  if(!p) h+='<div class="hang"><input id="mEmail" type="text" autocapitalize="none" autocomplete="username" placeholder="Tên tài khoản (vd 14285) hoặc email" style="flex:1 1 200px;border:1px solid var(--vien);border-radius:10px;padding:7px 10px">'+
     '<input id="mPw" type="password" autocomplete="current-password" placeholder="Mật khẩu" style="flex:1 1 160px;border:1px solid var(--vien);border-radius:10px;padding:7px 10px">'+
     '<button class="mini" onclick="mayDangNhap()">Đăng nhập</button></div><div class="phu">Mật khẩu không lưu trên máy — chỉ giữ phiên đăng nhập.</div>';
-  else h+='<div class="hang phu">Đã đăng nhập '+esc(p.email||'')+' <button class="mini phu2" onclick="KhoMay.dangXuat();veMay()">Đăng xuất</button></div>';
+  else h+='<div class="hang phu">Đã đăng nhập '+esc(KhoMay.tenHien(p.email))+' <button class="mini phu2" onclick="KhoMay.dangXuat();veMay()">Đăng xuất</button></div>';
   h+='<div class="phu" style="margin-top:6px"><b>Siêu thị của tôi</b> (được đưa lên):</div><div class="hang">'+
     (Object.keys(st).map(function(m){ return '<label class="phu"><input type="checkbox"'+(c.cua[m]?' checked':'')+' onchange="mayCua(\''+m+'\',this.checked)"> '+esc(st[m])+' ('+esc(m)+')</label>'; }).join(' ')||'<span class="phu">Chưa có số siêu thị nào trên máy.</span>')+'</div>';
   if(p) h+=c.cum?'<div class="hang phu">Cụm <b>'+esc(c.cum)+'</b> — quản lý cùng cụm xem chung số. <button class="mini phu2" onclick="KhoMay.roiCum();veMay()">Rời cụm</button></div>':
@@ -259,7 +259,7 @@ function mayCua(m,co){ var c=KhoMay.cfg(); if(co) c.cua[m]=1; else delete c.cua[
 function mayDangNhap(){
   mayLuuCfg();
   var e=document.getElementById('mEmail').value.trim(), pw=document.getElementById('mPw').value;
-  if(!e||!pw){ veMay('✗ Gõ email và mật khẩu'); return; }
+  if(!e||!pw){ veMay('✗ Gõ tên tài khoản và mật khẩu'); return; }
   KhoMay.dangNhap(e,pw).then(function(){ if(!KhoMay.cfg().cum) mayTimCum(); else veMay('✓ Đã đăng nhập — từ nay quét xong số tự lên (máy này).'); })
     .catch(function(x){ veMay('✗ '+((x&&x.message)||x)+(/fetch/i.test(String(x))?' — không tới được Supabase (dự án đang tạm dừng? sai địa chỉ?)':'')); });
 }

@@ -927,10 +927,28 @@ function luuKho(){
 /* 19/11: gói THÔ Lũy kế (cắt chỉ còn siêu thị "của tôi") lên Supabase để nv.html (máy tính hay điện thoại) tự kéo về,
  * rồi — trong app — dựng ảnh /bc /bcnv cho bot bằng nv.html chạy ngầm. Chỉ khi gói Lũy kế MỚI (thường 1 lần/ngày). */
 var K_GOITHO='dmxsnap_goitho_len_v1', K_ANHBOT='dmxsnap_anhbot_v1';
+/* 05/12: lần quét 19:30 đọc bảng Thi đua của 396 ra TRỐNG (chỉ dòng "Trống", DMXWork chưa tải xong / sai cấp)
+ * mà vẫn đẩy lên, đè gói tốt 18:53 → nv.html thiếu Ô1/Ô3, không dựng được ảnh. Từ nay: gói có siêu thị (của tôi)
+ * mà bảng Thi đua không có dòng số nào thì KHÔNG đè gói đã đẩy CÙNG NGÀY; gói đầu ngày vẫn đẩy (còn hơn không). */
+function thiDuaTrong(lk){
+  var tr=[];
+  (lk.lan||[]).forEach(function(l){
+    if(l.the!=='Thi đua'||!l.sieuThi||!KhoMay.duocLen(String(l.sieuThi.ma))) return;
+    var co=(l.luoi||[]).slice(1).some(function(nhom){ return (nhom||[]).some(function(h){ return h&&h.o&&h.o.length>=3; }); });
+    if(!co) tr.push(l.sieuThi.ten||l.sieuThi.ma);
+  });
+  return tr;
+}
 function dayGoiThoLK(){
   var lk=GOI.luyke; if(!lk||!window.KhoMay||!KhoMay.san()) return Promise.resolve();
   var da=doc(K_GOITHO,{});
   if(da.luc===lk.luc) return Promise.resolve();
+  var tr=thiDuaTrong(lk), ngay=function(s){ return String(s||'').slice(0,10); };
+  if(tr.length&&da.luc&&ngay(da.luc)===ngay(lk.luc)){
+    var t=doc(K_ANHBOT,{bat:true}); t.lan=new Date().toISOString();
+    t.kq='bỏ qua gói '+String(lk.luc).slice(11,16)+': bảng Thi đua '+tr.join(', ')+' trống — giữ gói '+String(da.luc).slice(11,16)+', quét lại Lũy kế'; ghi(K_ANHBOT,t); veAnhTT();
+    return Promise.resolve();
+  }
   return KhoMay.dayGoiTho(lk).then(function(n){
     if(!n) return;
     da.luc=lk.luc; ghi(K_GOITHO,da);
@@ -970,13 +988,49 @@ function veMayTT(chu){
   var el=document.getElementById('mayTT'); if(!el||!window.KhoMay) return;
   var c=KhoMay.cfg(), p=KhoMay.phien(), hh=function(s){ var d=new Date(s); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+' '+d.getDate()+'/'+(d.getMonth()+1); };
   if(chu){ el.textContent=chu; return; }
-  if(!p||!c.url){ el.innerHTML='☁ Supabase: <b>chưa đăng nhập trên máy này</b> — bấm để đăng nhập 1 lần, sau đó quét xong số tự lên →'; el.style.color='#b45309'; return; }
+  if(!p||!c.url){ el.innerHTML='☁ Supabase: <b>chưa đăng nhập trên máy này</b> — bấm để đăng nhập ngay tại đây, sau đó quét xong số tự lên →'; el.style.color='#b45309'; return; }
   if(!Object.keys(c.cua).length){ el.innerHTML='☁ Supabase: đã đăng nhập nhưng <b>chưa tích "Siêu thị của tôi"</b> — bấm để tích →'; el.style.color='#b45309'; return; }
   if(c.loi){ el.textContent='☁ Supabase: lần lưu trước lỗi ('+c.loi.slice(0,80)+') — mở lại trang sẽ thử lại'; el.style.color='#b91c1c'; return; }
   el.textContent='☁ Supabase: tự lưu sau mỗi lần quét'+(c.lanDay?' · lần cuối '+hh(c.lanDay)+' ✓':''); el.style.color='#047857';
 }
+/* 05/12: ĐĂNG NHẬP NGAY TRONG APP (trước phải sang Tra cứu). Máy chưa đăng nhập → tự hiện 1 lần mỗi lần mở;
+ * bấm dòng ☁ Supabase cũng mở. Đăng nhập xong: tự vào cụm + tự tích siêu thị theo gói vừa quét, rồi đẩy số lên. */
+function hopDangNhap(){
+  if(!window.KhoMay||document.getElementById('hopDN')) return;
+  var nen=document.createElement('div'); nen.id='hopDN';
+  nen.style.cssText='position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+  var o='width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;margin:4px 0;font-size:16px;';
+  var nut='border:0;border-radius:10px;padding:10px 14px;font-weight:700;margin:6px 6px 0 0;font-size:15px;';
+  function ve2(tb){
+    nen.innerHTML='<div style="background:#fff;color:#0f172a;border-radius:16px;max-width:400px;width:100%;padding:18px">'+
+      '<div style="font-size:18px;font-weight:700">🔐 Đăng nhập Supabase</div>'+
+      '<div style="font-size:13px;color:#475569;margin:4px 0 8px">Đăng nhập 1 lần: quét xong số tự lên mây, máy tính mở nv.html là có số, bot tự có ảnh /bc /bcnv. Cụm và siêu thị tự nhận theo lần quét — không phải gõ mã.</div>'+
+      '<input id="dnEmail" type="text" autocapitalize="none" autocomplete="username" placeholder="Tên tài khoản (vd 14285) hoặc email" style="'+o+'">'+
+      '<input id="dnPw" type="password" autocomplete="current-password" placeholder="Mật khẩu (từ 6 ký tự)" style="'+o+'">'+
+      '<button id="dnVao" style="'+nut+'background:#2563eb;color:#fff">Đăng nhập</button>'+
+      '<button id="dnTao" style="'+nut+'background:#16a34a;color:#fff">Tạo tài khoản</button>'+
+      '<button id="dnSau" style="'+nut+'background:#e2e8f0;color:#334155">Để sau</button>'+
+      (tb?'<div style="margin-top:8px;font-size:13px;color:'+(/^✗/.test(tb)?'#dc2626':'#16a34a')+'">'+esc(tb)+'</div>':'')+'</div>';
+    function lay(){ var e=document.getElementById('dnEmail').value.trim(), pw=document.getElementById('dnPw').value; return e&&pw.length>=6?[e,pw]:null; }
+    function xong(){
+      ve2('✓ Đã đăng nhập — đang nhận cụm và đẩy số lên…');
+      KhoMay.tuNhanCum(GOI.luyke||GOI.realtime).catch(function(){}).then(function(cum){
+        nen.remove(); veMayTT(cum?'☁ Supabase: đã vào cụm '+cum+' — đang lưu…':undefined); luuKho();
+      });
+    }
+    function loi(x){ ve2('✗ '+((x&&x.message)||x)+(/fetch/i.test(String(x))?' — không tới được Supabase':'')); }
+    document.getElementById('dnVao').onclick=function(){ var t=lay(); if(!t) return ve2('✗ Gõ tên tài khoản và mật khẩu'); ve2('Đang đăng nhập…');
+      KhoMay.dangNhap(t[0],t[1]).then(xong,function(x){ loi(/confirm/i.test(String(x&&x.message))?'email chưa xác nhận — mở thư Supabase, bấm link rồi thử lại':x); }); };
+    document.getElementById('dnTao').onclick=function(){ var t=lay(); if(!t) return ve2('✗ Gõ tên tài khoản và mật khẩu từ 6 ký tự'); ve2('Đang tạo tài khoản…');
+      KhoMay.dangKy(t[0],t[1]).then(function(kq){ if(kq.daVao) xong(); else ve2('✓ Đã tạo. Mở email, bấm link xác nhận rồi quay lại bấm Đăng nhập.'); },loi); };
+    document.getElementById('dnSau').onclick=function(){ try{sessionStorage.setItem('ds_dn_sau','1');}catch(e){} nen.remove(); };
+  }
+  document.body.appendChild(nen); ve2();
+}
 function khoiDong(){
   ve(); veBot(); veTram(); veAnhTT(); luuKho();
+  (function(){ var el=document.getElementById('mayTT'); if(el) el.addEventListener('click',function(ev){ if(window.KhoMay&&!KhoMay.phien()){ ev.preventDefault(); hopDangNhap(); } }); })();
+  try{ if(window.KhoMay&&!KhoMay.phien()&&!sessionStorage.getItem('ds_dn_sau')) hopDangNhap(); }catch(e){ console.warn('[doc-so] hộp đăng nhập lỗi', e); }
   if(CAM_CU) return;
   if(Object.keys(GOI).length&&!BOT.tat&&BOT.dau!==dauGoi()) guiBot();
   if(Object.keys(GOI).length&&TRAM.dau!==dauGoi()) henGuiTram();

@@ -6418,13 +6418,13 @@ Nhân viên... DT Trả Chậm | Tỷ Trọng Trả Chậm (%)"></textarea>
                     h += '<div style="font-size:13px;color:#475569;margin-bottom:10px">Mỗi quản lý dùng <b>tài khoản riêng</b> để nhận số từ điện thoại và dùng chung số với quản lý cùng cụm (ảnh /bc /bcnv, /thidua). Số tạm trên mây tự xoá sau 7 ngày.</div>';
                     if (!p) {
                         h += '<div style="font-weight:600;font-size:14px">Bước 1 — Tạo tài khoản hoặc đăng nhập</div>';
-                        h += '<input id="tkEmail" type="email" autocomplete="username" placeholder="Email của anh/chị" style="' + o + '">';
+                        h += '<input id="tkEmail" type="text" autocapitalize="none" autocomplete="username" placeholder="Tên tài khoản (vd 14285) hoặc email" style="' + o + '">';
                         h += '<input id="tkPw" type="password" autocomplete="new-password" placeholder="Mật khẩu (từ 6 ký tự)" style="' + o + '">';
                         h += '<button id="tkTao" style="' + nut + 'background:#16a34a;color:#fff">Tạo tài khoản</button>';
                         h += '<button id="tkVao" style="' + nut + 'background:#2563eb;color:#fff">Đăng nhập</button>';
-                        h += '<div style="font-size:12px;color:#64748b;margin-top:6px">Tạo xong, nếu có thư xác nhận gửi tới email thì bấm link trong thư rồi quay lại bấm Đăng nhập.</div>';
+                        h += '<div style="font-size:12px;color:#64748b;margin-top:6px">Tên tài khoản tự đặt, không cần email (vd <b>14285</b>, <b>phong.396</b>). Nếu dùng email thật và có thư xác nhận thì bấm link trong thư rồi quay lại bấm Đăng nhập.</div>';
                     } else {
-                        h += '<div style="font-size:13px;margin-bottom:8px">✓ Đã đăng nhập <b>' + esc(p.email || '') + '</b> <a href="#" id="tkRa" style="color:#64748b;font-size:12px">đổi tài khoản</a></div>';
+                        h += '<div style="font-size:13px;margin-bottom:8px">✓ Đã đăng nhập <b>' + esc(KhoMay.tenHien(p.email)) + '</b> <a href="#" id="tkRa" style="color:#64748b;font-size:12px">đổi tài khoản</a></div>';
                         // 05/12 bản 2: KHÔNG gõ mã cụm / mã nhóm / mã siêu thị — tự lấy từ số điện thoại (DataSnap) đã gửi lên
                         if (tim === 'dang') h += '<div style="font-size:14px;margin:6px 0">🔎 Đang tự tìm cụm và siêu thị từ số điện thoại đã gửi…</div>';
                         else if (tim === 'khong') {
@@ -6441,12 +6441,12 @@ Nhân viên... DT Trả Chậm | Tỷ Trọng Trả Chậm (%)"></textarea>
                     function loi(x) { ve('✗ ' + ((x && x.message) || x) + (/fetch/i.test(String(x)) ? ' — không tới được Supabase' : '')); }
                     function layTK() { var e = document.getElementById('tkEmail').value.trim(), pw = document.getElementById('tkPw').value; return e && pw.length >= 6 ? [e, pw] : null; }
                     bat('tkTao', function () {
-                        var t = layTK(); if (!t) return ve('✗ Gõ email và mật khẩu từ 6 ký tự');
+                        var t = layTK(); if (!t) return ve('✗ Gõ tên tài khoản và mật khẩu từ 6 ký tự');
                         ve('Đang tạo tài khoản…');
-                        KhoMay.dangKy(t[0], t[1]).then(function (kq) { if (kq.daVao) return tuTim(); ve( '✓ Đã tạo. Mở email ' + t[0] + ', bấm link xác nhận, rồi quay lại bấm Đăng nhập.'); }, loi);
+                        KhoMay.dangKy(t[0], t[1]).then(function (kq) { if (kq.daVao) return tuTim(); ve('✓ Đã tạo. Mở email ' + t[0] + ', bấm link xác nhận, rồi quay lại bấm Đăng nhập.'); }, loi);
                     });
                     bat('tkVao', function () {
-                        var t = layTK(); if (!t) return ve('✗ Gõ email và mật khẩu');
+                        var t = layTK(); if (!t) return ve('✗ Gõ tên tài khoản và mật khẩu');
                         ve('Đang đăng nhập…');
                         KhoMay.dangNhap(t[0], t[1]).then(function () { tuTim(); },
                             function (x) { loi(/confirm/i.test(String(x && x.message)) ? 'email chưa xác nhận — mở thư Supabase, bấm link rồi thử lại' : x); });
